@@ -88,10 +88,23 @@ The production files are generated in `dist/`.
 
 This project uses `base: './'` in `vite.config.ts`, so it can be deployed from a GitHub Pages subpath.
 
+The repository includes a GitHub Actions workflow at `.github/workflows/deploy.yml`.
+
 1. Create a GitHub repository.
 2. Push this project to the repository.
-3. Run `npm run build`.
-4. Deploy the `dist/` folder using GitHub Pages, GitHub Actions, or the `gh-pages` package.
+3. In GitHub, open **Settings > Pages**.
+4. Set **Build and deployment** to **GitHub Actions**.
+5. Push to the `main` branch and wait for the deploy workflow to finish.
+
+Your app will be available at:
+
+```text
+https://YOUR-GITHUB-USERNAME.github.io/seating-chart-builder/
+```
+
+If your repository has a different name, replace `seating-chart-builder` with that repository name.
+
+You can also deploy manually by running `npm run build` and publishing the `dist/` folder.
 
 Example with `gh-pages`:
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ClassroomCanvas } from './components/Canvas/ClassroomCanvas';
 import { PrintHeader } from './components/ExportPanel/ExportPanel';
 import { RightSidebar } from './components/Sidebar/RightSidebar';
@@ -35,21 +35,31 @@ function App() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>();
   const [selectedObjectId, setSelectedObjectId] = useState<string | undefined>();
   const [lastAction, setLastAction] = useState('Auto-saved');
+  const fallbackProject = useMemo(() => createStarterClass(), []);
+  const visibleClasses = classes.length > 0 ? classes : [fallbackProject];
 
-  const activeProject = classes.find((item) => item.id === activeClassId) ?? classes[0];
+  useEffect(() => {
+    if (classes.length === 0) {
+      setClasses([fallbackProject]);
+      setActiveClassId(fallbackProject.id);
+    }
+  }, [classes.length, fallbackProject, setActiveClassId, setClasses]);
+
+  const activeProject = visibleClasses.find((item) => item.id === activeClassId) ?? visibleClasses[0];
   const summary = useMemo(() => evaluateRules(activeProject), [activeProject]);
   const unassigned = useMemo(() => new Set(getUnassignedStudents(activeProject.students, activeProject.objects).map((student) => student.id)), [activeProject]);
   const assigned = useMemo(() => getAssignedStudentIds(activeProject.objects), [activeProject.objects]);
 
   const updateProject = (project: ClassProject) => {
     const updated = { ...project, updatedAt: new Date().toISOString() };
-    setClasses(classes.map((item) => (item.id === updated.id ? updated : item)));
+    const hasProject = visibleClasses.some((item) => item.id === updated.id);
+    setClasses(hasProject ? visibleClasses.map((item) => (item.id === updated.id ? updated : item)) : [...visibleClasses, updated]);
     setLastAction(`Auto-saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
   };
 
   const createClass = () => {
-    const project = { ...createStarterClass(), name: `New Class ${classes.length + 1}`, students: [] };
-    setClasses([...classes, project]);
+    const project = { ...createStarterClass(), name: `New Class ${visibleClasses.length + 1}`, students: [] };
+    setClasses([...visibleClasses, project]);
     setActiveClassId(project.id);
     setSelectedObjectId(undefined);
     setSelectedStudentId(undefined);
@@ -65,7 +75,7 @@ function App() {
       objects: activeProject.objects.map((object) => ({ ...object, id: createId('obj'), seats: object.seats.map((seat) => ({ ...seat, id: createId('seat'), studentId: undefined, locked: false })) })),
       rules: [],
     };
-    setClasses([...classes, next]);
+    setClasses([...visibleClasses, next]);
     setActiveClassId(next.id);
   };
 
@@ -105,7 +115,7 @@ function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ version: 1, classes, activeClassId }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ version: 1, classes: visibleClasses, activeClassId: activeProject.id }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -134,7 +144,7 @@ function App() {
   return (
     <div className="appShell">
       <TopToolbar
-        classes={classes}
+        classes={visibleClasses}
         activeClassId={activeProject.id}
         autosaveLabel={lastAction}
         onSwitchClass={setActiveClassId}
